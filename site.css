@@ -1,0 +1,44 @@
+:root {
+  --paper: 255 255 255;
+  --soft: 247 248 250;
+  --ink: 17 24 39;
+  --muted: 100 108 122;
+  --accent: 47 84 140;
+  --line: 232 234 239;
+}
+.dark {
+  --paper: 18 18 18;
+  --soft: 27 27 27;
+  --ink: 229 231 235;
+  --muted: 160 166 178;
+  --accent: 150 180 222;
+  --line: 44 44 44;
+}
+
+/* Roomier reading: a little more space between letters, words and lines */
+body { letter-spacing: 0.012em; word-spacing: 0.08em; }
+.prose-roomy p, .prose-roomy li { line-height: 1.85; }
+.prose-roomy p + p { margin-top: 1.25em; }
+.prose-roomy li + li { margin-top: 0.7em; }
+h1, h2, h3, .tight { letter-spacing: -0.02em; word-spacing: 0; }
+
+.name { font-family: "Instrument Sans", "Instrument Sans Variable", "Helvetica Neue", Arial, sans-serif; font-weight: 600; font-stretch: 78%; letter-spacing: -0.035em; word-spacing: 0; }
+
+:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 3px; border-radius: 10px; }
+::selection { background: rgb(var(--accent) / .2); }
+
+.card img { transition: transform .5s ease; }
+.card:hover img { transform: scale(1.03); }
+@media (prefers-reduced-motion: reduce) {
+  .card img { transition: none; }
+  .card:hover img { transform: none; }
+  html { scroll-behavior: auto !important; }
+}
+
+/* Expandable project rows */
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details.proj[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+/* Headings: Instrument Sans, condensed and semibold */
+.font-serif { font-weight: 600; font-stretch: 84%; letter-spacing: -0.025em; word-spacing: 0; }
