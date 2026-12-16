@@ -87,7 +87,34 @@ document.addEventListener('DOMContentLoaded', function () {
     else s.textContent = email;
   });
 
+  // Radar displays (still frame when motion is off)
+  initRadars();
+
   if (!MOTION) return;
+
+  // Stats count up when they come into view
+  var counters = document.querySelectorAll('[data-count]');
+  if (counters.length) {
+    var cio = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        cio.unobserve(e.target);
+        var el = e.target, end = +el.getAttribute('data-count');
+        var delay = el.closest('#top') ? 900 : 0, dur = 1400, t0 = null;
+        el.textContent = '0';
+        setTimeout(function () {
+          requestAnimationFrame(function step(t) {
+            if (t0 === null) t0 = t;
+            var k = Math.min((t - t0) / dur, 1), eased = 1 - Math.pow(1 - k, 3);
+            el.textContent = String(Math.round(end * eased));
+            if (k < 1) requestAnimationFrame(step);
+          });
+        }, delay);
+      });
+    }, { threshold: 0.4 });
+    Array.prototype.forEach.call(counters, function (c) { cio.observe(c); });
+  }
+
 
   // Scroll reveal
   var targets = document.querySelectorAll(
@@ -146,3 +173,108 @@ document.addEventListener('DOMContentLoaded', function () {
     else { img.addEventListener('load', done); img.addEventListener('error', done); }
   });
 });
+
+// Radar: a recreation of the ultrasonic scanner's screen
+function initRadars() {
+  var canvases = document.querySelectorAll('canvas[data-radar]');
+  if (!canvases.length) return;
+  var objects = [ { a: 38, d: 0.58 }, { a: 72, d: 0.82 }, { a: 108, d: 0.34 }, { a: 148, d: 0.62 } ];
+  var PERIOD = 3800; // ms for one pass from 15 to 165 degrees
+
+  Array.prototype.forEach.call(canvases, function (cv) {
+    var full = cv.getAttribute('data-radar') === 'full';
+    var ctx = cv.getContext('2d');
+    var glow = objects.map(function () { return 0; });
+    var visible = false, running = false, last = null, dpr = 1;
+
+    function size() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return false;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      }
+      return true;
+    }
+    function angleAt(t) {
+      var p = (t % (2 * PERIOD)) / PERIOD;          // 0..2
+      var tri = p < 1 ? p : 2 - p;                  // ping-pong 0..1
+      return { a: 15 + 150 * tri, dir: p < 1 ? 1 : -1 };
+    }
+    function draw(t, dt) {
+      if (!size()) return;
+      var W = cv.width, H = cv.height;
+      var cx = W / 2, cy = H * (full ? 0.9 : 0.94);
+      var R = Math.min(W * 0.46, H * (full ? 0.8 : 0.86));
+      var lw = Math.max(1, dpr * (full ? 1.2 : 0.8));
+      ctx.fillStyle = '#070b08'; ctx.fillRect(0, 0, W, H);
+
+      // grid
+      ctx.lineWidth = lw;
+      for (var i = 1; i <= 4; i++) {
+        ctx.strokeStyle = i === 4 ? 'rgba(70,230,120,.75)' : 'rgba(70,230,120,.25)';
+        ctx.beginPath(); ctx.arc(cx, cy, R * i / 4, Math.PI, 2 * Math.PI); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(70,230,120,.18)';
+      for (var g = 30; g < 180; g += 30) {
+        var ra = -g * Math.PI / 180;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ra) * R, cy + Math.sin(ra) * R); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(70,230,120,.6)';
+      ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.stroke();
+
+      if (full) {
+        ctx.fillStyle = 'rgba(90,235,135,.75)';
+        ctx.font = (11 * dpr) + 'px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        for (var L = 30; L < 180; L += 30) {
+          var la = -L * Math.PI / 180;
+          ctx.fillText(L + '°', cx + Math.cos(la) * (R + 14 * dpr), cy + Math.sin(la) * (R + 14 * dpr) + 6 * dpr);
+        }
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        for (var k = 1; k <= 3; k++) ctx.fillText((k * 10) + ' cm', cx + 4 * dpr, cy - R * k / 4 - 7 * dpr);
+      }
+
+      // beam and fading trail
+      var s = angleAt(t);
+      for (var j = 22; j >= 0; j--) {
+        var aa = s.a - s.dir * j * 0.9;
+        if (aa < 0 || aa > 180) continue;
+        var r2 = -aa * Math.PI / 180;
+        ctx.strokeStyle = j === 0 ? 'rgba(170,255,190,.95)' : 'rgba(70,230,120,' + (0.32 * (1 - j / 23)).toFixed(3) + ')';
+        ctx.lineWidth = j === 0 ? lw * 1.8 : lw * 2.2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(r2) * R, cy + Math.sin(r2) * R); ctx.stroke();
+      }
+
+      // detected objects light up as the beam passes, then fade
+      objects.forEach(function (o, n) {
+        if (Math.abs(s.a - o.a) < 2.5) glow[n] = 1;
+        else glow[n] = Math.max(0.22, glow[n] - dt / 2600);
+        var oa = -o.a * Math.PI / 180, ox = cx + Math.cos(oa) * R * o.d, oy = cy + Math.sin(oa) * R * o.d;
+        var rr = (full ? 6 : 3.2) * dpr;
+        ctx.fillStyle = 'rgba(255,70,70,' + (0.25 * glow[n]).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(ox, oy, rr * 2.2, 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = 'rgba(255,80,80,' + (0.35 + 0.65 * glow[n]).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(ox, oy, rr, 0, 2 * Math.PI); ctx.fill();
+      });
+    }
+    function loop(t) {
+      if (!visible) { running = false; last = null; return; }
+      draw(t, last === null ? 16 : Math.min(t - last, 100));
+      last = t;
+      requestAnimationFrame(loop);
+    }
+    if (!MOTION) {
+      // one still frame, beam at 120 degrees
+      glow = objects.map(function (o) { return o.a <= 120 ? 1 : 0.22; });
+      var still = function () { draw(PERIOD * 0.7, 0); };
+      still(); window.addEventListener('resize', still);
+      if (window.IntersectionObserver) new IntersectionObserver(function (e) { if (e[0].isIntersecting) still(); }).observe(cv);
+      return;
+    }
+    new IntersectionObserver(function (entries) {
+      visible = entries[0].isIntersecting;
+      if (visible && !running) { running = true; requestAnimationFrame(loop); }
+    }).observe(cv);
+  });
+}

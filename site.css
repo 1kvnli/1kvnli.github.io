@@ -84,3 +84,29 @@ html.theme-anim, html.theme-anim * { transition: background-color .45s ease, col
   details.proj > summary img, a.rounded-full, button.rounded-full { transition: none; }
   details.proj > summary:hover img, a.rounded-full:hover, button.rounded-full:hover { transform: none; }
 }
+
+/* ---------- Live project animations ---------- */
+
+/* Spirit: breathing orb, 4 s in, 6 s out (six breaths a minute) */
+.orb-stage { position: relative; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 55%, #1c1e2c 0%, #0d0d13 72%); }
+.orb { width: 30%; aspect-ratio: 1; border-radius: 9999px;
+  background: radial-gradient(circle at 68% 76%, #8f9ad9 0%, #5c63a6 24%, #2c2e4c 56%, #0d0d16 92%);
+  box-shadow: 0 0 70px 14px rgba(125,135,225,.16); }
+.orb-label { position: absolute; bottom: 9%; left: 0; right: 0; text-align: center; font-size: 12px; letter-spacing: .28em; color: rgba(210,214,240,.7); opacity: 0; }
+@keyframes breathe { 0% { transform: scale(.8); } 40% { transform: scale(1); } 100% { transform: scale(.8); } }
+@keyframes breathe-soft { 0% { transform: scale(.9); } 40% { transform: scale(1); } 100% { transform: scale(.9); } }
+@keyframes lbl-in { 0%, 34% { opacity: .75; } 40%, 96% { opacity: 0; } 100% { opacity: .75; } }
+@keyframes lbl-out { 0%, 38% { opacity: 0; } 44%, 92% { opacity: .75; } 100% { opacity: 0; } }
+html.motion .orb { animation: breathe 10s ease-in-out infinite; }
+html.motion .orb-in { animation: lbl-in 10s ease-in-out infinite; }
+html.motion .orb-out { animation: lbl-out 10s ease-in-out infinite; }
+html.motion .breathe { animation: breathe-soft 10s ease-in-out infinite; }
+
+/* Gold stat: one slow gold sheen after the page loads */
+@keyframes sheen { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+html.motion .gold-shine {
+  background: linear-gradient(100deg, rgb(var(--ink)) 35%, #d9a92e 48%, #f3d27a 50%, #d9a92e 52%, rgb(var(--ink)) 65%);
+  background-size: 300% 100%; background-position: 120% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: sheen 1.8s ease-in-out 1.3s both;
+}
